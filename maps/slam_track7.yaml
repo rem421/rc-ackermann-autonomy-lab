@@ -1,0 +1,7 @@
+image: slam_track7.pgm
+mode: scale
+resolution: 0.030000
+origin: [-4.323646, -1.126518, 0.0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.25

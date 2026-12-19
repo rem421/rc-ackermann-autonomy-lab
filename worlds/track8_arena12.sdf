@@ -1,0 +1,113 @@
+<?xml version="1.0" ?>
+<sdf version="1.9">
+  <!-- Track 8: Large 12 m x 12 m open demo arena with gentle obstacles to drive around -->
+  <!-- Outer walls: x in [-2.0, 10.0] (12 m), y in [-6.0, 6.0] (12 m). Car spawns at (0, 0, 0) facing +X. -->
+  <world name="track8_arena12">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+
+    <light type="directional" name="sun">
+      <cast_shadows>false</cast_shadows>
+      <pose>4 0 12 0 0 0</pose>
+      <diffuse>0.85 0.85 0.85 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.4 0.2 -0.9</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>30 30</size></plane></geometry>
+          <surface><friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction></surface>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>30 30</size></plane></geometry>
+          <material><ambient>0.22 0.22 0.25 1</ambient><diffuse>0.26 0.26 0.30 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="track8_walls">
+      <static>true</static>
+      <!-- Outer 12 m x 12 m perimeter: x in [-2.0, 10.0], y in [-6.0, 6.0] -->
+      <link name="wall_south">
+        <pose>4.0 -6.0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>12.2 0.12 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>12.2 0.12 0.5</size></box></geometry>
+          <material><ambient>0.75 0.75 0.78 1</ambient><diffuse>0.8 0.8 0.82 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="wall_north">
+        <pose>4.0 6.0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>12.2 0.12 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>12.2 0.12 0.5</size></box></geometry>
+          <material><ambient>0.75 0.75 0.78 1</ambient><diffuse>0.8 0.8 0.82 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="wall_west">
+        <pose>-2.0 0.0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.12 12.0 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.12 12.0 0.5</size></box></geometry>
+          <material><ambient>0.75 0.75 0.78 1</ambient><diffuse>0.8 0.8 0.82 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="wall_east">
+        <pose>10.0 0.0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.12 12.0 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.12 12.0 0.5</size></box></geometry>
+          <material><ambient>0.75 0.75 0.78 1</ambient><diffuse>0.8 0.8 0.82 1</diffuse></material>
+        </visual>
+      </link>
+
+      <!-- Gentle central island directly ahead of spawn (4 m away) -->
+      <link name="center_island">
+        <pose>4.0 0.0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>2.0 1.2 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>2.0 1.2 0.5</size></box></geometry>
+          <material><ambient>0.85 0.35 0.15 1</ambient><diffuse>0.9 0.4 0.18 1</diffuse></material>
+        </visual>
+      </link>
+
+      <!-- Well-spaced round pillars and side islands (>2.5 m clearance everywhere) -->
+      <link name="pillar_north_east">
+        <pose>7.2 3.2 0.25 0 0 0</pose>
+        <collision name="c"><geometry><cylinder><radius>0.45</radius><length>0.5</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.45</radius><length>0.5</length></cylinder></geometry>
+          <material><ambient>0.20 0.55 0.85 1</ambient><diffuse>0.25 0.62 0.92 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="pillar_south_east">
+        <pose>7.2 -3.2 0.25 0 0 0</pose>
+        <collision name="c"><geometry><cylinder><radius>0.45</radius><length>0.5</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.45</radius><length>0.5</length></cylinder></geometry>
+          <material><ambient>0.20 0.55 0.85 1</ambient><diffuse>0.25 0.62 0.92 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="box_north_west">
+        <pose>1.5 3.4 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>1.4 0.8 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.4 0.8 0.5</size></box></geometry>
+          <material><ambient>0.25 0.72 0.40 1</ambient><diffuse>0.30 0.80 0.45 1</diffuse></material>
+        </visual>
+      </link>
+      <link name="box_south_west">
+        <pose>1.5 -3.4 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>1.4 0.8 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.4 0.8 0.5</size></box></geometry>
+          <material><ambient>0.25 0.72 0.40 1</ambient><diffuse>0.30 0.80 0.45 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

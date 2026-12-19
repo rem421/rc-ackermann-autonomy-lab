@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hybrid A* — Krok 6: Iteracyjne wygładzanie wewnątrz odcinków (35% + test 3 pkt)</title>
+<style>
+  :root {
+    --agh-green: #00693C;
+    --agh-green-soft: #E9F3EE;
+    --agh-black: #1A1A1A;
+    --agh-red: #A71930;
+    --agh-red-soft: #FBECEF;
+    --amber: #C27803;
+    --bg: #F6F8F7;
+    --card: #FFFFFF;
+    --border: #D4DFD9;
+    --muted: #4B5563;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
+    background: var(--bg);
+    color: var(--agh-black);
+    padding: 18px 22px 28px;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 3px solid var(--agh-green);
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 21px;
+    color: var(--agh-black);
+  }
+  .header .sub {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .badge {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--agh-green);
+    color: #fff;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.65fr 1fr;
+    gap: 16px;
+    max-width: 1360px;
+    margin: 0 auto;
+  }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+  .card h2 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    color: var(--agh-green);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 8px;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    cursor: crosshair;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  button {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12.5px;
+    font-weight: 600;
+    border: none;
+    border-radius: 7px;
+    padding: 7px 12px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  button:hover { opacity: 0.88; }
+  .btn-green { background: var(--agh-green); color: #fff; }
+  .btn-dark { background: var(--agh-black); color: #fff; }
+  .btn-red { background: var(--agh-red); color: #fff; }
+  .btn-light { background: #E5ECE8; color: var(--agh-black); }
+  .slider { accent-color: var(--agh-green); width: 130px; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  .stat {
+    background: #F8FAF9;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .stat .val { font-size: 17px; font-weight: 700; color: var(--agh-green); }
+  .stat.red .val { color: var(--agh-red); }
+  .stat .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .formula-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    background: #14191F;
+    color: #E5E7EB;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-top: 10px;
+    overflow-x: auto;
+  }
+  .formula-box .kw { color: #6EE7B7; font-weight: 700; }
+  .formula-box .num { color: #FCD34D; font-weight: 700; }
+  .formula-box .bad { color: #FCA5A5; font-weight: 700; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 10px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 11.5px;
+    color: #374151;
+  }
+  .leg-item { display: flex; align-items: center; gap: 5px; }
+  .swatch { width: 14px; height: 4px; border-radius: 2px; display: inline-block; }
+  .dot-sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .note {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #374151;
+    background: var(--agh-green-soft);
+    border-left: 4px solid var(--agh-green);
+    padding: 9px 11px;
+    border-radius: 0 8px 8px 0;
+    margin-top: 10px;
+  }
+  .point-status {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    margin-top: 8px;
+    font-weight: 600;
+  }
+  .st-ok { background: #E9F3EE; color: #00693C; border: 1px solid #A7D7C0; }
+  .st-blk { background: #FBECEF; color: #A71930; border: 1px solid #F2B8C2; }
+  .st-frz { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div>
+    <h1>Hybrid A* — Krok 6: Iteracyjne wygładzanie wewnątrz odcinków</h1>
+    <div class="sub">Dokładna symulacja linii 480–517 z <code>hybrid_astar_node.cpp</code>: 6 iteracji × 35% do średniej sąsiadów + zamrożony CUSP + 3-punktowy test podwozia</div>
+  </div>
+  <span class="badge">AGH • C++17 / ROS 2</span>
+</div>
+
+<div class="layout">
+  <!-- LEFT: MAIN MAP CANVAS -->
+  <div class="card">
+    <h2>
+      <span>1. Cała trasa: wycofanie (z = −0,02) → CUSP → jazda przodem (z = +0,02)</span>
+      <span style="font-family:system-ui;font-size:12px;color:#4B5563;font-weight:500;">Kliknij dowolny punkt, żeby obejrzeć go w lupie →</span>
+    </h2>
+    <canvas id="mainCanvas" width="840" height="500"></canvas>
+
+    <div class="controls">
+      <div class="ctrl-group">
+        <strong>Iteracja:</strong>
+        <input id="iterSlider" class="slider" type="range" min="0" max="6" step="1" value="0" />
+        <strong id="iterVal" style="color:var(--agh-green);min-width:44px;">0 / 6</strong>
+      </div>
+      <button id="btnStep" class="btn-green">+1 iteracja</button>
+      <button id="btnPlay" class="btn-dark">▶ Animuj 0→6</button>
+      <button id="btnReset" class="btn-light">Reset (0)</button>
+      <label class="ctrl-group" style="cursor:pointer;">
+        <input id="chkCol" type="checkbox" checked />
+        <span>Test kolizji <code>isPoseValid</code> (koszt ≥ 62)</span>
+      </label>
+    </div>
+
+    <div class="legend">
+      <span class="leg-item"><span class="swatch" style="background:#9CA3AF;border-top:2px dashed #6B7280;height:0;"></span> Surowa trasa z 6 łuków (iter 0)</span>
+      <span class="leg-item"><span class="swatch" style="background:#00693C;"></span> Przód (wygładzony)</span>
+      <span class="leg-item"><span class="swatch" style="background:#1D4ED8;"></span> Wsteczny (wygładzony)</span>
+      <span class="leg-item"><span class="dot-sw" style="background:#D97706;"></span> Zamrożony: START / CUSP / META</span>
+      <span class="leg-item"><span class="dot-sw" style="background:#A71930;"></span> Ruch zablokowany przez ścianę (≥ 62)</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="val" id="stIter">0 / 6</div><div class="lbl">Bieżąca iteracja</div></div>
+      <div class="stat"><div class="val" id="stMoved">0</div><div class="lbl">Punktów przesuniętych</div></div>
+      <div class="stat red"><div class="val" id="stBlocked">0</div><div class="lbl">Prób zablokowanych (≥ 62)</div></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: ZOOM LOUPE ON SINGLE POINT -->
+  <div class="card">
+    <h2>
+      <span>2. Lupa: jak przesuwa się pojedynczy punkt P<sub>i</sub></span>
+      <span id="ptLabel" style="font-family:system-ui;font-size:12px;color:#1A1A1A;">Punkt #15</span>
+    </h2>
+    <canvas id="zoomCanvas" width="460" height="310"></canvas>
+
+    <div class="controls" style="margin-top:8px;">
+      <div class="ctrl-group" style="width:100%;justify-content:space-between;">
+        <span>Wybierz punkt <code>i</code>:</span>
+        <input id="ptSlider" class="slider" type="range" min="0" max="26" step="1" value="15" style="flex:1;" />
+        <strong id="ptIdxVal" style="min-width:28px;text-align:right;">15</strong>
+      </div>
+    </div>
+
+    <div id="ptStatus" class="point-status st-ok">...</div>
+
+    <div class="formula-box" id="formulaBox"></div>
+
+    <div class="note">
+      <strong>Dlaczego iteracyjnie (6 razy × 35%), a nie od razu o 100%?</strong><br/>
+      Gdyby przesunąć punkt od razu w środek sąsiadów (100%), zakręt zapadłby się jak naciągnięta gumka prosto w róg przeszkody. Mały krok <strong>35%</strong> powtórzony <strong>6 razy</strong> działa jak łagodne „wyprasowanie” schodków między 3 stałymi skrętami, a dzięki <code>isPoseValid()</code> każdy punkt zatrzymuje się dokładnie przed strefą zakazu <code>≥ 62</code>.
+    </div>
+  </div>
+</div>
+
+<script>
+// Exact simulation of hybrid_astar_node.cpp lines 480-517 in meters (world coords)
+const W_MIN_X = -0.3, W_MAX_X = 3.7, W_MIN_Y = -0.4, W_MAX_Y = 2.0;
+
+// Obstacle wall + forbidden cost >= 62 halo (around a corner near x=1.75, y=0.68)
+const OBSTACLES = [
+  { x0: 1.52, y0: -0.40, x1: 2.04, y1: 0.84, name: "Narożnik" },
+  { x0: -0.30, y0: 1.38, x1: 1.15, y1: 1.72, name: "Ściana kieszeni" }
+];
+const FORBID_PAD = 0.24; // cost >= 62 forbidden zone radius around physical wall
+
+function distToRect(x, y, r) {
+  const dx = Math.max(r.x0 - x, 0, x - r.x1);
+  const dy = Math.max(r.y0 - y, 0, y - r.y1);
+  return Math.hypot(dx, dy);
+}
+
+function getCost(x, y) {
+  let minD = 99;
+  for (const r of OBSTACLES) {
+    minD = Math.min(minD, distToRect(x, y, r));
+  }
+  if (minD <= 0.0) return 100;
+  if (minD < FORBID_PAD) return 75; // >= 62 forbidden!
+  if (minD < FORBID_PAD + 0.14) return 30; // soft inflation
+  return 0;
+}
+
+// 3-point chassis check: rear (-0.03), center (+0.13), bumper (+0.27)
+const OFFSETS = [-0.03, 0.13, 0.27];
+function isPoseValid(x, y, yaw, checkCol = true) {
+  if (!checkCol) return { ok: true, pts: OFFSETS.map(o => ({ x: x + o*Math.cos(yaw), y: y + o*Math.sin(yaw), bad: false })) };
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  let ok = true;
+  const pts = OFFSETS.map(o => {
+    const px = x + o * c, py = y + o * s;
+    const bad = getCost(px, py) >= 62;
+    if (bad) ok = false;
+    return { x: px, y: py, bad };
+  });
+  return { ok, pts };
+}
+
+function wrapAngle(a) {
+  while (a > Math.PI) a -= 2*Math.PI;
+  while (a <= -Math.PI) a += 2*Math.PI;
+  return a;
+}
+
+// Build realistic raw Hybrid A* 2-segment path (made of coarse 3-steer primitives: -max, 0, +max)
+// Segment 1 (dir = -1, reverse): backing out of pocket with visible zig-zag from discrete arcs -> CUSP
+// Segment 2 (dir = +1, forward): sweeping around corner obstacle (close to forbidden halo!) -> META
+function buildRawPath() {
+  const pts = [];
+  const revCoords = [
+    [0.95, 0.85], [0.76, 0.85], [0.58, 0.90], [0.43, 0.80],
+    [0.27, 0.67], [0.16, 0.50], [0.22, 0.30], [0.35, 0.15] // index 7 = CUSP!
+  ];
+  const fwdCoords = [
+    [0.54, 0.20], [0.72, 0.33], [0.88, 0.50], [1.05, 0.65],
+    [1.16, 0.86], [1.34, 1.00], [1.54, 1.08], [1.74, 1.04],
+    [1.96, 1.11], [2.18, 1.06], [2.36, 0.94], [2.52, 0.78],
+    [2.68, 0.88], [2.88, 0.82], [3.08, 0.88], [3.28, 0.85]
+  ];
+  for (let i = 0; i < revCoords.length; i++) {
+    pts.push({ x: revCoords[i][0], y: revCoords[i][1], dir: -1, yaw: 0, blocked: false, frozen: i === 0 || i === revCoords.length - 1 });
+  }
+  for (let i = 0; i < fwdCoords.length; i++) {
+    pts.push({ x: fwdCoords[i][0], y: fwdCoords[i][1], dir: +1, yaw: 0, blocked: false, frozen: i === fwdCoords.length - 1 });
+  }
+  // Note: index 7 is the shared CUSP boundary; mark index 8 as start of forward segment?
+  // In hybrid_astar_node.cpp, seg_end of reverse (idx 7) and seg_start of forward (idx 8) are both frozen endpoints!
+  pts[7].isCusp = true;
+  pts[8].frozen = true;
+  pts[8].isCuspNext = true;
+
+  // Compute initial yaws
+  for (let i = 0; i < pts.length; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(pts.length - 1, i + 1);
+    let y = Math.atan2(pts[b].y - pts[a].y, pts[b].x - pts[a].x);
+    if (pts[i].dir < 0) y = wrapAngle(y + Math.PI);
+    pts[i].yaw = y;
+  }
+  return pts;
+}
+
+const RAW_PATH = buildRawPath();
+
+function computeIterations(checkCol) {
+  const states = [];
+  let cur = RAW_PATH.map(p => ({ ...p, movedThisIter: false, blockedThisIter: false, prevX: p.x, prevY: p.y, mx: p.x, my: p.y, tryX: p.x, tryY: p.y, tryYaw: p.yaw }));
+  states.push({ pts: cur.map(p => ({ ...p })), moved: 0, blocked: 0 });
+
+  let totalMoved = 0, totalBlocked = 0;
+  for (let iter = 1; iter <= 6; iter++) {
+    // Deep copy for in-place Gauss-Seidel update (exact match to C++ code!)
+    const next = cur.map(p => ({ ...p, prevX: p.x, prevY: p.y, movedThisIter: false, blockedThisIter: false }));
+    let segStart = 0;
+    while (segStart < next.length) {
+      const segDir = next[segStart].dir;
+      let segEnd = segStart;
+      while (segEnd + 1 < next.length && next[segEnd + 1].dir === segDir) segEnd++;
+      if (segEnd > segStart + 3) {
+        for (let i = segStart + 1; i < segEnd; i++) {
+          const mx = 0.5 * (next[i - 1].x + next[i + 1].x);
+          const my = 0.5 * (next[i - 1].y + next[i + 1].y);
+          const nx = next[i].x + 0.35 * (mx - next[i].x);
+          const ny = next[i].y + 0.35 * (my - next[i].y);
+          let nyaw = Math.atan2(next[i + 1].y - next[i - 1].y, next[i + 1].x - next[i - 1].x);
+          if (segDir < 0) nyaw = wrapAngle(nyaw + Math.PI);
+
+          next[i].mx = mx; next[i].my = my;
+          next[i].tryX = nx; next[i].tryY = ny; next[i].tryYaw = nyaw;
+
+          const chk = isPoseValid(nx, ny, nyaw, checkCol);
+          if (chk.ok) {
+            next[i].x = nx;
+            next[i].y = ny;
+            next[i].yaw = nyaw;
+            next[i].movedThisIter = true;
+            next[i].blocked = false;
+            totalMoved++;
+          } else {
+            next[i].blocked = true;
+            next[i].blockedThisIter = true;
+            totalBlocked++;
+          }
+        }
+      }
+      segStart = segEnd + 1;
+    }
+    cur = next;
+    states.push({ pts: cur.map(p => ({ ...p })), moved: totalMoved, blocked: totalBlocked });
+  }
+  return states;
+}
+
+const mainCanvas = document.getElementById("mainCanvas");
+const mctx = mainCanvas.getContext("2d");
+const zoomCanvas = document.getElementById("zoomCanvas");
+const zctx = zoomCanvas.getContext("2d");
+
+const iterSlider = document.getElementById("iterSlider");
+const iterVal = document.getElementById("iterVal");
+const ptSlider = document.getElementById("ptSlider");
+const ptIdxVal = document.getElementById("ptIdxVal");
+const ptLabel = document.getElementById("ptLabel");
+const ptStatus = document.getElementById("ptStatus");
+const formulaBox = document.getElementById("formulaBox");
+const chkCol = document.getElementById("chkCol");
+
+ptSlider.max = RAW_PATH.length - 1;
+
+let curIter = 0;
+let selIdx = 15; // point right near the corner obstacle!
+let playTimer = null;
+
+function w2c(x, y, canvas, minX, maxX, minY, maxY) {
+  const px = ((x - minX) / (maxX - minX)) * canvas.width;
+  const py = canvas.height - ((y - minY) / (maxY - minY)) * canvas.height;
+  return [px, py];
+}
+
+function drawWorldScene(ctx, canvas, minX, maxX, minY, maxY) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const sx = canvas.width / (maxX - minX);
+  const sy = canvas.height / (maxY - minY);
+
+  // Grid every 0.2 m
+  ctx.strokeStyle = "#EEF2F6";
+  ctx.lineWidth = 1;
+  for (let gx = Math.ceil(minX * 5) / 5; gx <= maxX; gx += 0.2) {
+    const [px] = w2c(gx, 0, canvas, minX, maxX, minY, maxY);
+    ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, canvas.height); ctx.stroke();
+  }
+  for (let gy = Math.ceil(minY * 5) / 5; gy <= maxY; gy += 0.2) {
+    const [, py] = w2c(0, gy, canvas, minX, maxX, minY, maxY);
+    ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(canvas.width, py); ctx.stroke();
+  }
+
+  // Draw obstacles + inflation zones
+  for (const r of OBSTACLES) {
+    // Soft inflation (blue)
+    const pad2 = FORBID_PAD + 0.14;
+    let [x0, y1] = w2c(r.x0 - pad2, r.y0 - pad2, canvas, minX, maxX, minY, maxY);
+    let [x1, y0] = w2c(r.x1 + pad2, r.y1 + pad2, canvas, minX, maxX, minY, maxY);
+    ctx.fillStyle = "rgba(59, 130, 246, 0.10)";
+    ctx.strokeStyle = "rgba(59, 130, 246, 0.35)";
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, 18); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Forbidden zone >= 62 (crimson)
+    [x0, y1] = w2c(r.x0 - FORBID_PAD, r.y0 - FORBID_PAD, canvas, minX, maxX, minY, maxY);
+    [x1, y0] = w2c(r.x1 + FORBID_PAD, r.y1 + FORBID_PAD, canvas, minX, maxX, minY, maxY);
+    ctx.fillStyle = "rgba(167, 25, 48, 0.14)";
+    ctx.strokeStyle = "rgba(167, 25, 48, 0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, 12); ctx.fill(); ctx.stroke();
+
+    // Physical wall
+    [x0, y1] = w2c(r.x0, r.y0, canvas, minX, maxX, minY, maxY);
+    [x1, y0] = w2c(r.x1, r.y1, canvas, minX, maxX, minY, maxY);
+    ctx.fillStyle = "#1F2937";
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+
+    // Label on main canvas
+    if (canvas.width > 600) {
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 12px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(r.name, (x0 + x1) / 2, (y0 + y1) / 2 + 4);
+      ctx.fillStyle = "#A71930";
+      ctx.font = "bold 10.5px system-ui";
+      ctx.fillText("ZAKAZ (koszt ≥ 62)", (x0 + x1) / 2, y0 - 8);
+    }
+  }
+}
+
+function draw() {
+  const states = computeIterations(chkCol.checked);
+  const st = states[curIter];
+  const pts = st.pts;
+
+  iterVal.textContent = `${curIter} / 6`;
+  document.getElementById("stIter").textContent = `${curIter} / 6`;
+  document.getElementById("stMoved").textContent = st.moved;
+  document.getElementById("stBlocked").textContent = st.blocked;
+
+  // === 1. MAIN CANVAS ===
+  drawWorldScene(mctx, mainCanvas, W_MIN_X, W_MAX_X, W_MIN_Y, W_MAX_Y);
+
+  // Draw raw path (iter 0) as dashed gray ghost
+  mctx.strokeStyle = "#9CA3AF";
+  mctx.lineWidth = 2;
+  mctx.setLineDash([6, 5]);
+  mctx.beginPath();
+  RAW_PATH.forEach((p, i) => {
+    const [px, py] = w2c(p.x, p.y, mainCanvas, W_MIN_X, W_MAX_X, W_MIN_Y, W_MAX_Y);
+    if (i === 0) mctx.moveTo(px, py); else mctx.lineTo(px, py);
+  });
+  mctx.stroke();
+  mctx.setLineDash([]);
+
+  // Draw smoothed segments (reverse = blue dashed, forward = AGH green solid)
+  // Segment 1: 0..7 (reverse)
+  mctx.strokeStyle = "#1D4ED8";
+  mctx.lineWidth = 3.2;
+  mctx.setLineDash([8, 4]);
+  mctx.beginPath();
+  for (let i = 0; i <= 7; i++) {
+    const [px, py] = w2c(pts[i].x, pts[i].y, mainCanvas, W_MIN_X, W_MAX_X, W_MIN_Y, W_MAX_Y);
+    if (i === 0) mctx.moveTo(px, py); else mctx.lineTo(px, py);
+  }
+  mctx.stroke();
+  mctx.setLineDash([]);
+
+  // Connector CUSP -> fwd start
+  {
+    const [x1, y1] = w2c(pts[7].x, pts[7].y, mainCanvas, W_MIN_X, W_MAX_X, W_MIN_Y, W_MAX_Y);
+    const [x2, y2] = w2c(pts[8].x, pts[8].y, mainCanvas, W_MIN_X, W_MAX_X, W_MIN_Y, W_MAX_Y);
+    mctx.strokeStyle = "#00693C";
+    mctx.lineWidth = 3.2;
+    mctx.beginPath(); mctx.moveTo(x1, y1); mctx.lineTo(x2, y2); mctx.stroke();
+  }
+
+  // Segment 2: 8..end (forward)
+  mctx.strokeStyle = "#00693C";
+  mctx.lineWidth = 3.2;
+  mctx.beginPath();
+  for (let i = 8; i < pts.length; i++) {
+    const [px, py] = w2c(pts[i].x, pts[i].y, mainCanvas, W_MIN_X, W_MAX_X, W_MIN_Y, W_MAX_Y);
+    if (i === 8) mctx.moveTo(px, py); else mctx.lineTo(px, py);
+  }
+  mctx.stroke();
+
+  // Draw points & labels
+  pts.forEach((p, i) => {
+    const [px, py] = w2c(p.x, p.y, mainCanvas, W_MIN_X, W_MAX_X, W_MIN_Y, W_MAX_Y);
+    const isSel = (i === selIdx);
+    if (isSel) {
+      mctx.strokeStyle = "#D97706";
+      mctx.lineWidth = 2.5;
+      mctx.beginPath(); mctx.arc(px, py, 11, 0, 2*Math.PI); mctx.stroke();
+    }
+    mctx.fillStyle = p.frozen ? "#D97706" : (p.blocked ? "#A71930" : (p.dir < 0 ? "#1D4ED8" : "#00693C"));
+    mctx.beginPath(); mctx.arc(px, py, p.frozen ? 6.5 : 4.8, 0, 2*Math.PI); mctx.fill();
+    mctx.strokeStyle = "#FFFFFF";
+    mctx.lineWidth = 1.4;
+    mctx.stroke();
+
+    if (i === 0) {
+      mctx.fillStyle = "#92400E"; mctx.font = "bold 11.5px system-ui"; mctx.textAlign = "left";
+      mctx.fillText("START (zamrożony)", px + 10, py + 4);
+    } else if (p.isCusp) {
+      mctx.fillStyle = "#92400E"; mctx.font = "bold 11.5px system-ui"; mctx.textAlign = "center";
+      mctx.fillText("CUSP — zmiana biegu (ZAMROŻONY!)", px + 18, py + 22);
+    } else if (i === pts.length - 1) {
+      mctx.fillStyle = "#92400E"; mctx.font = "bold 11.5px system-ui"; mctx.textAlign = "center";
+      mctx.fillText("META (zamrożona)", px - 10, py - 12);
+    }
+  });
+
+  // === 2. ZOOM LOUPE ON SELECTED POINT ===
+  const p = pts[selIdx];
+  const prevStatePts = states[Math.max(0, curIter - 1)].pts;
+  const pBefore = prevStatePts[selIdx];
+  const zHalfW = 0.55, zHalfH = zHalfW * (zoomCanvas.height / zoomCanvas.width);
+  const zMinX = p.x - zHalfW, zMaxX = p.x + zHalfW;
+  const zMinY = p.y - zHalfH, zMaxY = p.y + zHalfH;
+
+  drawWorldScene(zctx, zoomCanvas, zMinX, zMaxX, zMinY, zMaxY);
+
+  ptLabel.textContent = `Punkt P_${selIdx} (${p.dir < 0 ? "Wsteczny z=−0,02" : "Przód z=+0,02"})`;
+  ptIdxVal.textContent = selIdx;
+
+  // Draw neighbors & chord if not frozen
+  const hasPrev = selIdx > 0 && pts[selIdx - 1].dir === p.dir;
+  const hasNext = selIdx < pts.length - 1 && pts[selIdx + 1].dir === p.dir;
+  const isMovable = hasPrev && hasNext && !p.frozen;
+
+  // Draw local path segment in zoom
+  zctx.strokeStyle = p.dir < 0 ? "#1D4ED8" : "#00693C";
+  zctx.lineWidth = 2.5;
+  zctx.beginPath();
+  for (let k = Math.max(0, selIdx - 2); k <= Math.min(pts.length - 1, selIdx + 2); k++) {
+    const [qx, qy] = w2c(pts[k].x, pts[k].y, zoomCanvas, zMinX, zMaxX, zMinY, zMaxY);
+    if (k === Math.max(0, selIdx - 2)) zctx.moveTo(qx, qy); else zctx.lineTo(qx, qy);
+  }
+  zctx.stroke();
+
+  if (isMovable) {
+    const pPrev = pts[selIdx - 1];
+    const pNext = pts[selIdx + 1];
+    // Compute live candidate from current positions for crystal clear visual!
+    const mx = 0.5 * (pPrev.x + pNext.x);
+    const my = 0.5 * (pPrev.y + pNext.y);
+    const tryX = p.x + 0.35 * (mx - p.x);
+    const tryY = p.y + 0.35 * (my - p.y);
+    let tryYaw = Math.atan2(pNext.y - pPrev.y, pNext.x - pPrev.x);
+    if (p.dir < 0) tryYaw = wrapAngle(tryYaw + Math.PI);
+    const chk = isPoseValid(tryX, tryY, tryYaw, chkCol.checked);
+
+    const [ax, ay] = w2c(pPrev.x, pPrev.y, zoomCanvas, zMinX, zMaxX, zMinY, zMaxY);
+    const [bx, by] = w2c(pNext.x, pNext.y, zoomCanvas, zMinX, zMaxX, zMinY, zMaxY);
+    const [cx, cy] = w2c(p.x, p.y, zoomCanvas, zMinX, zMaxX, zMinY, zMaxY);
+    const [mmx, mmy] = w2c(mx, my, zoomCanvas, zMinX, zMaxX, zMinY, zMaxY);
+    const [tx, ty] = w2c(tryX, tryY, zoomCanvas, zMinX, zMaxX, zMinY, zMaxY);
+
+    // Chord P_{i-1} -- P_{i+1}
+    zctx.strokeStyle = "#D97706";
+    zctx.lineWidth = 1.6;
+    zctx.setLineDash([5, 4]);
+    zctx.beginPath(); zctx.moveTo(ax, ay); zctx.lineTo(bx, by); zctx.stroke();
+
+    // Line P_i -> M
+    zctx.strokeStyle = "#94A3B8";
+    zctx.beginPath(); zctx.moveTo(cx, cy); zctx.lineTo(mmx, mmy); zctx.stroke();
+    zctx.setLineDash([]);
+
+    // 35% step arrow P_i -> try
+    zctx.strokeStyle = chk.ok ? "#00693C" : "#A71930";
+    zctx.lineWidth = 3;
+    zctx.beginPath(); zctx.moveTo(cx, cy); zctx.lineTo(tx, ty); zctx.stroke();
+
+    // Midpoint M cross
+    zctx.strokeStyle = "#D97706";
+    zctx.lineWidth = 2.2;
+    zctx.beginPath();
+    zctx.moveTo(mmx - 6, mmy - 6); zctx.lineTo(mmx + 6, mmy + 6);
+    zctx.moveTo(mmx + 6, mmy - 6); zctx.lineTo(mmx - 6, mmy + 6);
+    zctx.stroke();
+    zctx.fillStyle = "#92400E"; zctx.font = "bold 11px system-ui"; zctx.textAlign = "left";
+    zctx.fillText("M = ½(Pᵢ₋₁ + Pᵢ₊₁)", mmx + 8, mmy - 4);
+
+    // Draw 3-point chassis check at candidate (tryX, tryY, tryYaw)
+    const chPts = chk.pts.map(cp => w2c(cp.x, cp.y, zoomCanvas, zMinX, zMaxX, zMinY, zMaxY));
+    zctx.strokeStyle = chk.ok ? "rgba(0,105,60,0.8)" : "rgba(167,25,48,0.85)";
+    zctx.lineWidth = 3;
+    zctx.beginPath(); zctx.moveTo(chPts[0][0], chPts[0][1]); zctx.lineTo(chPts[2][0], chPts[2][1]); zctx.stroke();
+    chk.pts.forEach((cp, idx) => {
+      const [qx, qy] = chPts[idx];
+      zctx.fillStyle = cp.bad ? "#A71930" : "#00693C";
+      zctx.beginPath(); zctx.arc(qx, qy, 5, 0, 2*Math.PI); zctx.fill();
+      zctx.strokeStyle = "#fff"; zctx.lineWidth = 1.3; zctx.stroke();
+    });
+
+    // Neighbor circles & labels
+    [[ax, ay, "Pᵢ₋₁"], [bx, by, "Pᵢ₊₁"]].forEach(([qx, qy, lbl]) => {
+      zctx.fillStyle = "#334155";
+      zctx.beginPath(); zctx.arc(qx, qy, 5.5, 0, 2*Math.PI); zctx.fill();
+      zctx.fillStyle = "#1E293B"; zctx.font = "bold 11px system-ui"; zctx.textAlign = "center";
+      zctx.fillText(lbl, qx, qy - 10);
+    });
+
+    // Current P_i
+    zctx.fillStyle = "#1D4ED8";
+    zctx.beginPath(); zctx.arc(cx, cy, 6.5, 0, 2*Math.PI); zctx.fill();
+    zctx.strokeStyle = "#fff"; zctx.lineWidth = 1.8; zctx.stroke();
+    zctx.fillStyle = "#1E3A8A"; zctx.font = "bold 11.5px system-ui"; zctx.textAlign = "right";
+    zctx.fillText("Pᵢ (teraz)", cx - 9, cy + 4);
+
+    // Status + exact live numbers
+    if (chk.ok) {
+      ptStatus.className = "point-status st-ok";
+      ptStatus.textContent = "✓ isPoseValid = TRUE — wszystkie 3 punkty podwozia (−3, +13, +27 cm) czyste → przesunięcie o 35% ZAAKCEPTOWANE";
+    } else {
+      ptStatus.className = "point-status st-blk";
+      ptStatus.textContent = "✗ isPoseValid = FALSE — podwozie wchodzi w strefę ≥ 62 → ruch ODRZUCONY, Pᵢ zostaje na bezpiecznej pozycji!";
+    }
+    formulaBox.innerHTML =
+      `<span class="kw">M</span>  = 0.5 · (P_${selIdx-1} + P_${selIdx+1}) = (<span class="num">${mx.toFixed(2)}</span>, <span class="num">${my.toFixed(2)}</span>)\n` +
+      `<span class="kw">P'</span> = P_${selIdx} + <span class="num">0.35</span> · (M − P_${selIdx}) = (<span class="num">${tryX.toFixed(2)}</span>, <span class="num">${tryY.toFixed(2)}</span>)\n` +
+      `<span class="kw">yaw'</span> = atan2(Δy, Δx)${p.dir < 0 ? " + 180° (wsteczny)" : ""} = <span class="num">${(tryYaw*180/Math.PI).toFixed(1)}°</span>\n` +
+      `<span class="kw">isPoseValid</span>(−3, +13, +27 cm) → ${chk.ok ? '<span class="kw">OK (aktualizuj)</span>' : '<span class="bad">KOLIZJA ≥ 62 (zostaw stary!)</span>'}`;
+  } else {
+    const [cx, cy] = w2c(p.x, p.y, zoomCanvas, zMinX, zMaxX, zMinY, zMaxY);
+    zctx.fillStyle = "#D97706";
+    zctx.beginPath(); zctx.arc(cx, cy, 8, 0, 2*Math.PI); zctx.fill();
+    zctx.strokeStyle = "#fff"; zctx.lineWidth = 2; zctx.stroke();
+    ptStatus.className = "point-status st-frz";
+    ptStatus.textContent = p.isCusp || p.isCuspNext
+      ? "🔒 Punkt ZAMROŻONY (granica zmiany biegu CUSP) — pętla omija ten punkt, żeby nie zniszczyć ostrego nawrotu na trzy!"
+      : "🔒 Punkt ZAMROŻONY (START lub META) — końce ścieżki nigdy nie są przesuwane.";
+    formulaBox.innerHTML =
+      `<span class="kw">for</span> (i = seg_start + 1; i &lt; seg_end; ++i)\n` +
+      `// Punkt P_${selIdx} jest końcem segmentu → <span class="num">NIE JEST RUSZANY</span>`;
+  }
+}
+
+iterSlider.addEventListener("input", () => { curIter = +iterSlider.value; draw(); });
+ptSlider.addEventListener("input", () => { selIdx = +ptSlider.value; draw(); });
+chkCol.addEventListener("change", draw);
+document.getElementById("btnStep").addEventListener("click", () => {
+  curIter = (curIter + 1) % 7;
+  iterSlider.value = curIter;
+  draw();
+});
+document.getElementById("btnReset").addEventListener("click", () => {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  curIter = 0; iterSlider.value = 0; draw();
+});
+document.getElementById("btnPlay").addEventListener("click", () => {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; return; }
+  curIter = 0; iterSlider.value = 0; draw();
+  playTimer = setInterval(() => {
+    curIter++;
+    if (curIter > 6) { clearInterval(playTimer); playTimer = null; return; }
+    iterSlider.value = curIter;
+    draw();
+  }, 650);
+});
+
+mainCanvas.addEventListener("click", (e) => {
+  const rect = mainCanvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (mainCanvas.width / rect.width);
+  const my = (e.clientY - rect.top) * (mainCanvas.height / rect.height);
+  const pts = computeIterations(chkCol.checked)[curIter].pts;
+  let best = selIdx, bestD = 9999;
+  pts.forEach((p, i) => {
+    const [px, py] = w2c(p.x, p.y, mainCanvas, W_MIN_X, W_MAX_X, W_MIN_Y, W_MAX_Y);
+    const d = Math.hypot(px - mx, py - my);
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  selIdx = best;
+  ptSlider.value = selIdx;
+  draw();
+});
+
+draw();
+</script>
+</body>
+</html>
